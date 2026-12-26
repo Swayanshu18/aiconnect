@@ -151,3 +151,27 @@ test('dictated words join the text already in the field as the recognitions of o
   assert.equal(withDictatedWords('Recommend a ', 'quiet book', 'en-GB'), 'Recommend a quiet book');
   assert.equal(withDictatedWords('', '安静的书', 'zh-CN'), '安静的书');
 });
+
+test('in Chinese, Japanese and Thai, a Latin letter or a digit on each side of the join keeps a space between', () => {
+  assert.equal(withDictatedWords('我想买 iPhone', 'Pro Max', 'zh-CN'), '我想买 iPhone Pro Max');
+  assert.equal(withDictatedWords('型号 15', 'Pro', 'zh-CN'), '型号 15 Pro');
+  assert.equal(withDictatedWords('iPhone', '15', 'ja-JP'), 'iPhone 15');
+  assert.equal(withDictatedWords('ซื้อ iPhone', 'Pro', 'th-TH'), 'ซื้อ iPhone Pro');
+  assert.equal(withDictatedWords('我要 café', 'latte', 'zh-CN'), '我要 café latte');
+  assert.equal(withDictatedWords('我要 cafe\u0301', 'latte', 'zh-CN'), '我要 cafe\u0301 latte');
+  // A Chinese character or wide punctuation on one side joins with nothing between, as two recognitions do.
+  assert.equal(withDictatedWords('我想买', 'iPhone', 'zh-CN'), '我想买iPhone');
+  assert.equal(withDictatedWords('iPhone', '很好用', 'zh-CN'), 'iPhone很好用');
+  assert.equal(withDictatedWords('型号', '15', 'zh-CN'), '型号15');
+  assert.equal(withDictatedWords('好的。', 'OK', 'zh-CN'), '好的。OK');
+});
+
+test('a space the visitor typed at the end of the field stays, as one space, in every language', () => {
+  assert.equal(withDictatedWords('我想买 iPhone ', 'Pro Max', 'zh-CN'), '我想买 iPhone Pro Max');
+  assert.equal(withDictatedWords('iPhone ', '很好用', 'zh-CN'), 'iPhone 很好用');
+  assert.equal(withDictatedWords('我想买 ', 'iPhone', 'zh-CN'), '我想买 iPhone');
+  assert.equal(withDictatedWords('推荐一本 ', '安静的书', 'zh-CN'), '推荐一本 安静的书');
+  assert.equal(withDictatedWords('iPhone   ', 'Pro', 'zh-CN'), 'iPhone Pro');
+  assert.equal(withDictatedWords('Recommend a   ', 'quiet book', 'en-GB'), 'Recommend a quiet book');
+  assert.equal(withDictatedWords('   ', '安静的书', 'zh-CN'), '安静的书');
+});

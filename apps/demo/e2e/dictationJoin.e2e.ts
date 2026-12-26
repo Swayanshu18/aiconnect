@@ -1,8 +1,8 @@
 // Dictated words join the text already in the question box or the search bar as the words of one dictation join
 // each other: with nothing between them in Chinese, which is written without spaces between words, and with a space
-// in English. So it goes when the visitor typed the start of a question and dictates the rest, and when they dictate
-// a second time. The browser's speech recognition is played, on Chromium's fake microphone: each recognition that
-// starts hears the next phrase.
+// in English, and between Latin words in Chinese too. So it goes when the visitor typed the start of a question and
+// dictates the rest, and when they dictate a second time. The browser's speech recognition is played, on Chromium's
+// fake microphone: each recognition that starts hears the next phrase.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -74,3 +74,14 @@ test('in zh, a second dictation joins the first with nothing between', async ({ 
   await dictate(page, zh, '适合今晚读');
   await expect(page.locator('.aic-field-input')).toHaveValue('我想找一本书适合今晚读');
 });
+
+for (const [name, module, field] of FIELDS) {
+  test(`in zh, Latin words dictated after typed ones keep the space between them in the ${name}`, async ({ page }) => {
+    const [zh] = LANGUAGES;
+    await playRecognition(page, ['Pro Max']);
+    await page.goto(`/?module=${module}&attachments&lang=zh`);
+    await field(page).fill('我想买 iPhone ');
+    await dictate(page, zh, 'Pro Max');
+    await expect(field(page)).toHaveValue('我想买 iPhone Pro Max');
+  });
+}

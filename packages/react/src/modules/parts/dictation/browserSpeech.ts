@@ -55,11 +55,20 @@ export function segmentJoiner(language: string): string {
   return UNSPACED_LANGUAGES.has(language.toLowerCase().split('-')[0]) ? '' : ' ';
 }
 
-// The text of the question box or the search bar with the dictated words after it, joined as the recognitions of
-// one dictation join, whichever transcription wrote them: a visitor who typed the start of a question in Chinese,
-// or dictates a second time, gets no space between.
+// A Latin letter or a digit at the end of the text and at the start of the dictated words, such as the name of a
+// product in a Chinese question.
+const LATIN_END = /[\p{Script=Latin}\p{Nd}]\p{M}*$/u;
+const LATIN_START = /^[\p{Script=Latin}\p{Nd}]/u;
+
+// The text of the question box or the search bar with the dictated words after it, whichever transcription wrote
+// them. In Chinese, Japanese and Thai they join with nothing between, as the recognitions of one dictation do, so a
+// visitor who typed the start of a question or dictates a second time gets no space between. A space stays where
+// the visitor typed one at the end, and between a Latin letter or a digit on each side: `我想买 iPhone` and
+// `Pro Max` give `我想买 iPhone Pro Max`.
 export function withDictatedWords(text: string, words: string, language: string): string {
-  return [text.trimEnd(), words].filter(Boolean).join(segmentJoiner(language));
+  const typed = text.trimEnd();
+  const spaced = typed !== text || (LATIN_END.test(typed) && LATIN_START.test(words));
+  return [typed, words].filter(Boolean).join(spaced ? ' ' : segmentJoiner(language));
 }
 
 function transcript(results: RecognitionResultList): string {
