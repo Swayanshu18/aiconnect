@@ -55,20 +55,38 @@ export function segmentJoiner(language: string): string {
   return UNSPACED_LANGUAGES.has(language.toLowerCase().split('-')[0]) ? '' : ' ';
 }
 
-// A Latin letter or a digit at the end of the text and at the start of the dictated words, such as the name of a
-// product in a Chinese question.
-const LATIN_END = /[\p{Script=Latin}\p{Nd}]\p{M}*$/u;
-const LATIN_START = /^[\p{Script=Latin}\p{Nd}]/u;
+// A letter of the languages written without spaces between words, or a character written among them with no space:
+// the punctuation of the Chinese and Japanese blocks, the wide letters and digits, and the dash, quotes and ellipsis
+// that Chinese uses. Not a Latin letter, a digit, an ASCII mark or a letter of another script.
+const UNSPACED_CHARACTER =
+  /[\p{scx=Hani}\p{scx=Hira}\p{scx=Kana}\p{scx=Bopo}\p{scx=Thai}\p{scx=Laoo}\p{scx=Khmr}\p{scx=Mymr}\u3000-\u303f\uff00-\uffef\u2014\u2018\u2019\u201c\u201d\u2026]/u;
+// The wide punctuation of Chinese and Japanese, such as 。，「」, which takes no space even next to a Latin word.
+const WIDE_PUNCTUATION = /(?=[\u3000-\u303f\uff00-\uffef])[\p{P}\p{S}]/u;
+// The last character of the text, with the marks on it, and the first character of the dictated words.
+const LAST_CHARACTER = /(.)\p{M}*$/su;
+const FIRST_CHARACTER = /^./su;
+
+// Whether the dictated words join the text with nothing between in Chinese, Japanese and Thai: between two of their
+// letters, as `推荐一本` and `安静的书`, or next to a wide punctuation mark, as `好的。` and `OK`.
+function joinsUnspaced(text: string, words: string): boolean {
+  const before = LAST_CHARACTER.exec(text)?.[1] ?? '';
+  const after = FIRST_CHARACTER.exec(words)?.[0] ?? '';
+  if (WIDE_PUNCTUATION.test(before) || WIDE_PUNCTUATION.test(after)) {
+    return true;
+  }
+  return UNSPACED_CHARACTER.test(before) && UNSPACED_CHARACTER.test(after);
+}
 
 // The text of the question box or the search bar with the dictated words after it, whichever transcription wrote
-// them. In Chinese, Japanese and Thai they join with nothing between, as the recognitions of one dictation do, so a
-// visitor who typed the start of a question or dictates a second time gets no space between. A space stays where
-// the visitor typed one at the end, and between a Latin letter or a digit on each side: `我想买 iPhone` and
-// `Pro Max` give `我想买 iPhone Pro Max`.
+// them. In Chinese, Japanese and Thai, two of their letters join with nothing between, as the recognitions of one
+// dictation do, so a visitor who typed the start of a question or dictates a second time gets no space between.
+// Everywhere else a space stays, as it did before: after a space the visitor typed, and next to a Latin word, a digit,
+// an ASCII mark or another script. `我想买` and `iPhone` give `我想买 iPhone`, `Hello.` and `How are you` give
+// `Hello. How are you`.
 export function withDictatedWords(text: string, words: string, language: string): string {
   const typed = text.trimEnd();
-  const spaced = typed !== text || (LATIN_END.test(typed) && LATIN_START.test(words));
-  return [typed, words].filter(Boolean).join(spaced ? ' ' : segmentJoiner(language));
+  const unspaced = typed === text && joinsUnspaced(typed, words);
+  return [typed, words].filter(Boolean).join(unspaced ? segmentJoiner(language) : ' ');
 }
 
 function transcript(results: RecognitionResultList): string {
